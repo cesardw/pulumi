@@ -125,7 +125,15 @@ jobs:
             STATUS_TEXT="falló"
           fi
 
-          MSG="${EMOJI} Workflow *${WORKFLOW_NAME}* ${STATUS_TEXT} en *${REPO_NAME}*\n• *Stack:* \`${STACK_NAME:-desconocido}\`\n• *Rama:* \`${REF_NAME}\`\n• *Autor:* \`${ACTOR}\`\n• *Commit:* \`${SHORT_SHA}\`\n<${RUN_URL}|Ver ejecución en GitHub>"
+          # Construimos el mensaje con saltos de línea reales en la variable
+          MSG="${EMOJI} Workflow *${WORKFLOW_NAME}* ${STATUS_TEXT} en *${REPO_NAME}*
+          • *Stack:* \`${STACK_NAME:-desconocido}\`
+          • *Rama:* \`${REF_NAME}\`
+          • *Autor:* \`${ACTOR}\`
+          • *Commit:* \`${SHORT_SHA}\`
+          <${RUN_URL}|Ver ejecución en GitHub>"
+
+          # Usamos jq de manera que preserve los saltos de línea reales del string
           PAYLOAD=$(jq -n --arg text "$MSG" '{text: $text}')
 
           curl -fsS -X POST -H 'Content-type: application/json' \
