@@ -126,7 +126,7 @@ Pulumi CLI instalado
 
 Python >= 3.10
 
-Repositorio cumbre-web en Amazon ECR con la etiqueta configurada (ej. v1.0.0, latest, v1.2.0-dev), exponiendo el puerto 8080 y el endpoint /metrics
+Repositorio cumbre-web en Amazon ECR con la etiqueta configurada (ej. v1.0.0, v1.2.0-dev), exponiendo el puerto 8080 y el endpoint /metrics
 
 AWS Session Manager Plugin (para administración remota y túneles hacia Prometheus)
 
