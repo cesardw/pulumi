@@ -117,24 +117,38 @@ jobs:
           fi
 
           SHORT_SHA="${COMMIT_SHA:0:7}"
-          if [ "$JOB_STATUS" == "success" ]; then
-            EMOJI=":white_check_mark:"
-            STATUS_TEXT="completado con éxito"
-          else
-            EMOJI=":x:"
-            STATUS_TEXT="falló"
-          fi
+          case "$JOB_STATUS" in
+            success)
+              EMOJI=":white_check_mark:"
+              STATUS_TEXT="completado con éxito"
+              ;;
+            failure)
+              EMOJI=":x:"
+              STATUS_TEXT="falló"
+              ;;
+            cancelled)
+              EMOJI=":warning:"
+              STATUS_TEXT="cancelado"
+              ;;
+            *)
+              EMOJI=":question:"
+              STATUS_TEXT="finalizó con estado: ${JOB_STATUS}"
+              ;;
+          esac
 
-          # Construimos el mensaje con saltos de línea reales en la variable
           MSG="${EMOJI} Workflow *${WORKFLOW_NAME}* ${STATUS_TEXT} en *${REPO_NAME}*
-          • *Stack:* \`${STACK_NAME:-desconocido}\`
-          • *Rama:* \`${REF_NAME}\`
-          • *Autor:* \`${ACTOR}\`
-          • *Commit:* \`${SHORT_SHA}\`
-          <${RUN_URL}|Ver ejecución en GitHub>"
+          - *Estado:* \`${JOB_STATUS}\`
+          - *Stack:* \`${STACK_NAME:-desconocido}\`
+          - *Rama:* \`${REF_NAME}\`
+          - *Autor:* \`${ACTOR}\`
+          - *Commit:* \`${SHORT_SHA}\`
+          [<${RUN_URL}|Ver ejecución en GitHub>]"
 
-          # Usamos jq de manera que preserve los saltos de línea reales del string
-          PAYLOAD=$(jq -n --arg text "$MSG" '{text: $text}')
+          if command -v jq >/dev/null 2>&1; then
+            PAYLOAD=$(jq -n --arg text "$MSG" '{text: $text}')
+          else
+            PAYLOAD=$(python3 -c 'import json, os; print(json.dumps({"text": os.environ["MSG"]}))')
+          fi
 
           curl -fsS -X POST -H 'Content-type: application/json' \
             --data "$PAYLOAD" \
