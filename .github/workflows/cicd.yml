@@ -97,6 +97,11 @@ jobs:
         env:
           PULUMI_ACCESS_TOKEN: ${{ secrets.PULUMI_ACCESS_TOKEN }}
 
+      - name: Provocar fallo de prueba
+        run: |
+          echo "Simulando fallo para probar notificación a Slack..."
+          exit 1
+
       # 10. Notificar resultado a Slack
       - name: Notificar resultado a Slack
         if: always()
