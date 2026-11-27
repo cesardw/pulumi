@@ -225,7 +225,7 @@ Versión de la imagen oficial de Grafana
 
 Stacks configurados
 
-aws-dev: Entorno de desarrollo en us-east-1 con bloqueo de cuenta (allowedAccountIds) y versiones actualizadas (grafanaTag: 11.4.0, prometheusTag: v3.0.0, nginxTag: 1.27.3-alpine, imageTag: latest).
+aws-dev: Entorno de desarrollo en us-east-1 con bloqueo de cuenta (allowedAccountIds) y versiones actualizadas (grafanaTag: 11.4.0, prometheusTag: v3.0.0, nginxTag: 1.27.3-alpine, imageTag: 90f6f31).
 
 aws-prod: Entorno de producción en us-east-1 (instanceType: t3.micro, imageTag: v1.2.0-dev).
 
