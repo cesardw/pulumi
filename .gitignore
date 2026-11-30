@@ -2,3 +2,4 @@
 venv/
 aws-dev-backup.json
 *-backup.json
+.terraform/
