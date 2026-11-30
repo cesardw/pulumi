@@ -153,3 +153,34 @@ jobs:
           curl -fsS -X POST -H 'Content-type: application/json' \
             --data "$PAYLOAD" \
             "$SLACK_WEBHOOK_URL"
+
+  terraform-cumbre-server:
+    name: Terraform Cumbre Server
+    runs-on: ubuntu-24.04
+    defaults:
+      run:
+        working-directory: terraform/cumbre-server
+
+    steps:
+      - name: Checkout del repositorio
+        uses: actions/checkout@v4
+
+      - name: Configurar credenciales de AWS vía OIDC
+        uses: aws-actions/configure-aws-credentials@v4
+        with:
+          role-to-assume: arn:aws:iam::615299762808:role/GitHubActionsTerraformRole
+          aws-region: us-east-1
+          role-session-name: GitHubActionsTerraform
+
+      - name: Configurar Terraform
+        uses: hashicorp/setup-terraform@v3
+
+      - name: Terraform Init
+        run: terraform init
+
+      - name: Terraform Plan
+        run: terraform plan -lock-timeout=60s
+
+      - name: Terraform Apply
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+        run: terraform apply -auto-approve -lock-timeout=60s
