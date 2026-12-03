@@ -76,7 +76,7 @@ attachments = [
 profile = aws.iam.InstanceProfile("ec2-profile", role=role.name)
 
 # ==========================================
-# 3. USER DATA: INSTALA DOCKER Y LEVANTA TODO
+# 3. USER DATA: INSTALA DOCKER Y LEVANTA TODO1
 # ==========================================
 upstream = "\n".join(f"        server {b['alias']}:8080;" for b in instancias_backend)
 prometheus_targets = ", ".join(f"'{b['alias']}:8080'" for b in instancias_backend)
