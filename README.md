@@ -1,49 +1,58 @@
 devops-lab
 
-Infraestructura como código (IaC) con Pulumi + Python que aprovisiona en AWS una instancia EC2 (Amazon Linux 2023) con Docker, desplegando dos contenedores backend detrás de un balanceador de carga Nginx junto con un stack de observabilidad basado en Prometheus y Grafana.
+Infraestructura como código (IaC) automatizada mediante GitHub Actions, Pulumi (Python) y Terraform que aprovisiona en AWS una instancia EC2 (Amazon Linux 2023) con Docker, desplegando dos contenedores backend detrás de un balanceador de carga Nginx junto con un stack de observabilidad basado en Prometheus y Grafana.
 
-Proyecto práctico de ingeniería DevOps: aprovisionamiento declarativo, configuración por entornos (stacks), principio de mínimo privilegio y acceso sin puertos SSH expuestos.
+Proyecto práctico de ingeniería DevOps: aprovisionamiento declarativo, configuración multi-entorno (aws-dev / aws-prod), escaneo de seguridad continuo con Trivy, autenticación sin credenciales estáticas vía GitHub OIDC y acceso administrativo Zero-SSH mediante AWS SSM.
 
 📐 Arquitectura
 
-                         Internet
-                            │
-                ┌───────────┴───────────┐
-                │  Elastic IP (pública) │
-                └───────────┬───────────┘
-                            │  TCP :80 (único puerto público)
-                  ┌─────────▼──────────────────────────┐
-                  │ EC2 (Amazon Linux 2023) + Docker   │
-                  │ Red interna: devops-network        │
-                  │                                    │
-                  │        ┌──────────┐                │
-                  │ ──────►│ nginx-lb │                │
-                  │        └──┬───┬───┘                │
-                  │     /     │   │  /grafana/         │
-                  │    ┌──────▼┐ ┌▼──────┐             │
-                  │    │cumbre-│ │cumbre-│             │
-                  │    │  dev  │ │  qa   │             │
-                  │    └───▲───┘ └───▲───┘             │
-                  │        │ /metrics│                 │
-                  │    ┌───┴─────────┴──┐  127.0.0.1   │
-                  │    │   prometheus   │◄── :9090     │
-                  │    └───────┬────────┘  (solo local)│
-                  │            │ datasource            │
-                  │            ▼                       │
-                  │    ┌────────────────┐  :3000       │
-                  │    │    grafana     │  (interno)   │
-                  │    └────────────────┘              │
-                  └────────────────────────────────────┘
-                            ▲
-                            │ docker pull (IAM Role)
-                      ┌─────┴─────┐
-                      │ Amazon ECR│  cumbre-web:<imageTag>
-                      └───────────┘
+                        GitHub Actions (CI/CD)
+                     ┌──────────────────────────┐
+                     │  OIDC Auth (Sin llaves)  │
+                     │  Trivy Scan (HIGH/CRIT)  │
+                     │  Pulumi + Terraform      │
+                     │  Notificaciones Slack    │
+                     └────────────┬─────────────┘
+                                  │ AssumeRole (IAM OIDC)
+                                  ▼
+                               Internet
+                                  │
+                      ┌───────────┴───────────┐
+                      │  Elastic IP (pública) │
+                      └───────────┬───────────┘
+                                  │  TCP :80 (único puerto público)
+                        ┌─────────▼──────────────────────────┐
+                        │ EC2 (Amazon Linux 2023) + Docker   │
+                        │ Red interna: devops-network        │
+                        │                                    │
+                        │        ┌──────────┐                │
+                        │ ──────►│ nginx-lb │                │
+                        │        └──┬───┬───┘                │
+                        │     /     │   │  /grafana/         │
+                        │    ┌──────▼┐ ┌▼──────┐             │
+                        │    │cumbre-│ │cumbre-│             │
+                        │    │  dev  │ │  qa   │             │
+                        │    └───▲───┘ └───▲───┘             │
+                        │        │ /metrics│                 │
+                        │    ┌───┴─────────┴──┐  127.0.0.1   │
+                        │    │   prometheus   │◄── :9090     │
+                        │    └───────┬────────┘  (solo local)│
+                        │            │ datasource            │
+                        │            ▼                       │
+                        │    ┌────────────────┐  :3000       │
+                        │    │    grafana     │  (interno)   │
+                        │    └────────────────┘              │
+                        └────────────────────────────────────┘
+                                  ▲
+                                  │ docker pull (IAM Role)
+                            ┌─────┴─────┐
+                            │ Amazon ECR│  cumbre-web:<imageTag>
+                            └───────────┘
 
 
 Flujo de aprovisionamiento y ejecución
 
-Red e IAM: Pulumi crea un Security Group que permite únicamente tráfico HTTP entrante (:80) y un rol IAM para leer imágenes de ECR y habilitar AWS Systems Manager (SSM).
+Red e IAM: Pulumi crea un Security Group que permite únicamente tráfico HTTP entrante (:80) y un rol IAM (ec2-role) para leer imágenes de ECR y habilitar AWS Systems Manager (SSM).
 
 Bootstrap (user_data): Al iniciar, la instancia EC2 instala Docker con rotación de logs configurada y crea la red bridge devops-network.
 
@@ -61,11 +70,29 @@ Tecnología
 
 Función
 
-IaC
+CI/CD
+
+GitHub Actions
+
+Orquestación de pipelines, validación, seguridad y despliegue
+
+IaC Principal
 
 Pulumi (Python)
 
-Definición declarativa y gestión de estado por entorno
+Definición declarativa y gestión de estado por entorno (aws-dev, aws-prod)
+
+IaC Secundario
+
+Terraform
+
+Gestión de infraestructura en terraform/cumbre-server
+
+Seguridad CI
+
+Trivy (aquasecurity/trivy-action)
+
+Escaneo de vulnerabilidades y configuraciones inseguras (HIGH, CRITICAL)
 
 Cómputo y Red
 
@@ -75,9 +102,9 @@ Instancia Amazon Linux 2023 con IP pública estática
 
 Seguridad y Acceso
 
-AWS IAM + SSM + IMDSv2
+AWS IAM (OIDC) + SSM + IMDSv2
 
-Autenticación sin llaves SSH ni credenciales estáticas
+Autenticación federada desde GitHub sin llaves SSH ni Access Keys
 
 Registro
 
@@ -93,26 +120,91 @@ Ejecución aislada con volúmenes persistentes y rotación de logs
 
 Proxy / LB
 
-Nginx (1.27.2-alpine)
+Nginx (1.27.2-alpine / 1.27.3-alpine)
 
 Balanceo de carga Round-Robin y enrutamiento de subpaths
 
 Monitoreo
 
-Prometheus (v2.55.1) + Grafana (11.3.0)
+Prometheus (v2.55.1 / v3.0.0) + Grafana (11.3.0 / 11.4.0)
 
 Recolección de métricas de aplicación y visualización
+
+Alertas CI/CD
+
+Slack Webhooks
+
+Notificaciones automáticas del estado de ejecución del pipeline
+
+🔄 Pipeline CI/CD (GitHub Actions)
+
+El workflow automatizado (Pulumi CI/CD Pipeline) se ejecuta en cada push a main o de forma manual mediante workflow_dispatch (permitiendo elegir entre aws-dev y aws-prod). Está compuesto por dos jobs principales:
+
+1. Deploy Infrastructure (Pulumi + Seguridad + Slack)
+
+Preparación: Checkout del repositorio, configuración de Python 3.10 e instalación de dependencias (requirements.txt).
+
+Autenticación Federada (OIDC): Asume el rol arn:aws:iam::615299762808:role/GitHubActionsPulumiRole en us-east-1 sin almacenar AWS_ACCESS_KEY_ID ni AWS_SECRET_ACCESS_KEY.
+
+Auditoría de Seguridad (Trivy): Escanea el sistema de archivos (vuln,config). Si detecta hallazgos HIGH o CRITICAL, detiene el despliegue (exit-code: '1').
+
+Selección Dinámica de Stack:
+
+Ejecución manual (workflow_dispatch): usa el stack seleccionado en el input (aws-dev o aws-prod).
+
+push en main: selecciona automáticamente aws-prod.
+
+Otras ramas: selecciona aws-dev.
+
+Previsualización y Despliegue: Ejecuta pulumi preview seguido de pulumi up.
+
+Notificación a Slack: Envía un reporte al finalizar (if: always()) con el estado (success, failure, cancelled), stack, rama, autor, commit corto y enlace directo al run en GitHub.
+
+2. Terraform Cumbre Server
+
+Ejecuta de forma independiente el ciclo de vida de Terraform dentro de terraform/cumbre-server:
+
+Autenticación vía AWS OIDC (GitHubActionsTerraform).
+
+terraform init y terraform plan -lock-timeout=60s.
+
+terraform apply -auto-approve -lock-timeout=60s (únicamente en eventos push sobre main).
+
+Secretos requeridos en GitHub (Settings > Secrets and variables > Actions)
+
+Secreto
+
+Obligatorio
+
+Descripción
+
+PULUMI_ACCESS_TOKEN
+
+Sí
+
+Token de autenticación contra Pulumi Cloud para gestionar el estado de los stacks
+
+SLACK_WEBHOOK_URL
+
+Opcional
+
+Webhook entrante de Slack para notificaciones de despliegue (si no existe, se omite sin fallar)
 
 📁 Estructura del proyecto
 
 .
-├── __main__.py              # Definición de infraestructura AWS y script user_data
-├── Pulumi.yaml              # Metadatos del proyecto y configuración de runtime Python
-├── Pulumi.aws-dev.yaml      # Configuración del entorno de desarrollo en AWS
-├── Pulumi.aws-prod.yaml     # Configuración del entorno de producción en AWS
-├── Pulumi.dev.yaml          # Stack de pruebas con secretos cifrados
-├── nginx.conf               # Plantilla base de referencia para Nginx
-├── requirements.txt         # Dependencias de Python (pulumi, pulumi-aws)
+├── .github/
+│   └── workflows/
+│       └── deploy.yml           # Pipeline CI/CD (Pulumi, Trivy, Terraform y Slack)
+├── terraform/
+│   └── cumbre-server/           # Configuración adicional de infraestructura con Terraform
+├── __main__.py                  # Definición de infraestructura AWS y script user_data en Pulumi
+├── Pulumi.yaml                  # Metadatos del proyecto y configuración de runtime Python
+├── Pulumi.aws-dev.yaml          # Configuración del entorno de desarrollo en AWS
+├── Pulumi.aws-prod.yaml         # Configuración del entorno de producción en AWS
+├── Pulumi.dev.yaml              # Stack de pruebas con secretos cifrados
+├── nginx.conf                   # Plantilla base de referencia para Nginx
+├── requirements.txt             # Dependencias de Python (pulumi, pulumi-aws)
 └── README.md
 
 
@@ -120,17 +212,19 @@ Nota: Los archivos de configuración productivos (/opt/nginx/nginx.conf y /opt/p
 
 ✅ Requisitos previos
 
-Cuenta de AWS con AWS CLI configurado (aws configure)
+Cuenta de AWS con rol IAM OIDC configurado para GitHub Actions (GitHubActionsPulumiRole) y permisos sobre EC2, VPC, IAM, ECR y SSM
 
-Pulumi CLI instalado
+AWS CLI configurado (aws configure) y AWS Session Manager Plugin (para administración remota y port forwarding)
+
+Pulumi CLI instalado y cuenta en Pulumi Cloud
 
 Python >= 3.10
 
-Repositorio cumbre-web en Amazon ECR con la etiqueta configurada (ej. v1.0.0, v1.2.0-dev), exponiendo el puerto 8080 y el endpoint /metrics
+Repositorio cumbre-web en Amazon ECR con la etiqueta configurada (ej. 90f6f31, v1.0.0, v1.2.0-dev), exponiendo el puerto 8080 y el endpoint /metrics
 
-AWS Session Manager Plugin (para administración remota y túneles hacia Prometheus)
+🚀 Despliegue Manual (Local)
 
-🚀 Despliegue
+Si deseas desplegar o probar cambios desde tu máquina local sin pasar por GitHub Actions:
 
 # 1. Clonar el repositorio
 git clone https://github.com/cesardw/pulumi.git
@@ -225,7 +319,7 @@ Versión de la imagen oficial de Grafana
 
 Stacks configurados
 
-aws-dev: Entorno de desarrollo en us-east-1 con bloqueo de cuenta (allowedAccountIds) y versiones actualizadas (grafanaTag: 11.4.0, prometheusTag: v3.0.0, nginxTag: 1.27.3-alpine, imageTag: 90f6f31).
+aws-dev: Entorno de desarrollo en us-east-1 con bloqueo de cuenta (allowedAccountIds: 615299762808) y versiones actualizadas (grafanaTag: 11.4.0, prometheusTag: v3.0.0, nginxTag: 1.27.3-alpine, imageTag: 90f6f31).
 
 aws-prod: Entorno de producción en us-east-1 (instanceType: t3.micro, imageTag: v1.2.0-dev).
 
@@ -242,7 +336,7 @@ curl -i http://<elastic-ip>
 
 Abrir http://<elastic-ip>/grafana/ en el navegador.
 
-Credenciales iniciales: admin / admin
+Credenciales iniciales: admin / admin.
 
 Configurar Datasource de Prometheus: Connections → Data sources → Add data source → Prometheus con URL http://prometheus:9090.
 
@@ -267,6 +361,10 @@ sudo docker logs -f nginx-lb
 
 🔒 Seguridad implementada
 
+Autenticación sin secretos en CI/CD: Integración con AWS mediante GitHub OIDC (id-token: write) eliminando credenciales de larga duración.
+
+DevSecOps Gate: Escaneo automático con Trivy bloqueando el despliegue si existen vulnerabilidades o malas configuraciones HIGH o CRITICAL.
+
 Superficie mínima de ataque: Único puerto expuesto a Internet (80/TCP). Grafana se sirve bajo proxy inverso y Prometheus permanece aislado en localhost.
 
 Zero-SSH: Administración remota exclusivamente mediante AWS SSM Session Manager; puerto 22 cerrado.
@@ -284,20 +382,3 @@ Guardrails de cuenta: Uso de aws:allowedAccountIds para evitar aplicar cambios e
 Para eliminar toda la infraestructura y evitar cargos en AWS:
 
 pulumi destroy --stack aws-dev
-
-
-🛣️ Roadmap de mejoras
-
-[ ] Automatizar el aprovisionamiento del datasource de Prometheus en Grafana mediante archivos de configuración (provisioning).
-
-[ ] Inyectar la contraseña inicial de Grafana desde secretos cifrados de Pulumi (GF_SECURITY_ADMIN_PASSWORD).
-
-[ ] Agregar node-exporter y cadvisor para métricas de host y contenedores.
-
-[ ] Parametrizar los nombres de recursos con ${pulumi.get_stack()} para permitir la coexistencia simultánea de aws-dev y aws-prod en la misma cuenta.
-
-[ ] Integrar un pipeline de CI/CD con GitHub Actions (pulumi preview en Pull Requests y pulumi up vía OIDC).
-
-[ ] Implementar HTTPS mediante AWS Certificate Manager (ACM) y Application Load Balancer (ALB).
-
-PROYECTO EDUCATIVO.///// CESAR DEVOPS///
